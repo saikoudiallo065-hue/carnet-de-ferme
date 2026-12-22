@@ -23,7 +23,7 @@ h1{font-size:28px}h2{font-size:20px}h3{font-size:16px}
 .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .mute{color:var(--mute);font-size:14px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
-.stats b{display:block;font-family:"Bricolage Grotesque",system-ui,sans-serif;font-size:18px}
+.stats b{display:block;font-family:"Bricolage Grotesque",system-ui,sans-serif;font-size:15px;overflow-wrap:anywhere}
 .stats span{font-size:12px;color:var(--mute)}
 .pos{color:var(--acc)}.neg{color:var(--warn)}
 .alert{border-left:4px solid var(--acc)}
@@ -62,7 +62,7 @@ const K="carnet-ferme-v1",$=s=>document.querySelector(s);
 const iso=d=>d.toISOString().slice(0,10),add=n=>{const d=new Date();d.setDate(d.getDate()+n);return iso(d)};
 const uid=()=>Math.random().toString(36).slice(2,9);
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const eur=n=>Math.round(n).toLocaleString("fr-FR")+" €";
+const eur=n=>Math.round(n).toLocaleString("fr-FR")+" FCFA";
 const days=d=>Math.round((new Date(d)-new Date(iso(new Date())))/864e5);
 const fdate=d=>new Date(d).toLocaleDateString("fr-FR",{day:"numeric",month:"short"});
 function seed(){return{
@@ -74,7 +74,7 @@ const sb=supabase.createClient("https://mjsqdluvzqgubaqdjohg.supabase.co","sb_pu
 let S={parcelles:[],interv:[],animaux:[],materiel:[]},T="home",pend=null,U=null,plan="free",msg="";
 const fr=m=>/Invalid login/i.test(m)?"Email ou mot de passe incorrect.":/at least/i.test(m)?"Le mot de passe doit faire au moins 6 caractères.":/already registered/i.test(m)?"Cet email a déjà un compte. Touche Se connecter.":/rate limit/i.test(m)?"Trop de tentatives. Réessaie dans un moment.":/valid email|invalid/i.test(m)?"Adresse email invalide.":m;
 async function load(){const{data}=await sb.from("records").select("*").order("created_at");
-S={parcelles:[],interv:[],animaux:[],materiel:[]};(data||[]).forEach(r=>S[r.kind]&&S[r.kind].push({...r.data,id:r.id}));
+S={parcelles:[],interv:[],animaux:[],materiel:[]};(data||[]).forEach(r=>S[r.kind]&&S[r.kind].push({...r.data,id:r.id,_t:r.created_at}));
 const p=await sb.from("profiles").select("plan").maybeSingle();plan=(p.data&&p.data.plan)||"free";const q=await sb.from("payment_requests").select("plan,phone,status");reqs=q.data||[]}
 async function auth(mode){const em=$("#em").value.trim(),pw=$("#pw").value;msg="";
 const r=mode==="up"?await sb.auth.signUp({email:em,password:pw}):await sb.auth.signInWithPassword({email:em,password:pw});
@@ -84,7 +84,7 @@ function authView(){$("#nav").style.display="none";
 $("#app").innerHTML=`<h1>Carnet de ferme</h1><p class="sub">Connecte-toi pour retrouver tes données sur tous tes appareils.</p>${msg?`<div class="card alert">${esc(msg)}</div>`:""}<div class="card"><label>Email<input id="em" type="email" autocomplete="email"></label><label>Mot de passe<input id="pw" type="password" autocomplete="current-password"></label><div class="acts"><button class="btn ghost" onclick="auth('up')">Créer un compte</button><button class="btn" onclick="auth('in')">Se connecter</button></div></div>`}
 const F={
 parcelles:{t:"Nouvelle parcelle",f:[["nom","Nom","text"],["culture","Culture","text"],["surface","Surface (ha)","number"]]},
-interv:{t:"Nouvelle intervention",f:[["date","Date","date"],["parcelle","Parcelle","sel:p"],["type","Type","sel:Semis,Traitement,Fertilisation,Récolte,Autre"],["note","Produit ou détail","text","o"],["montant","Montant en € (coût, ou recette pour une récolte)","number","o"]]},
+interv:{t:"Nouvelle intervention",f:[["date","Date","date"],["parcelle","Parcelle","sel:p"],["type","Type","sel:Semis,Traitement,Fertilisation,Récolte,Autre"],["note","Produit ou détail","text","o"],["montant","Montant en FCFA, chiffres seulement (coût, ou recette pour une récolte)","money","o"]]},
 animaux:{t:"Nouvel animal",f:[["nom","Nom ou numéro","text"],["espece","Espèce","sel:Bovin,Ovin,Caprin,Porcin,Volaille,Autre"],["naissance","Naissance","date","o"],["rappel","Prochain soin (ex. vaccin)","text","o"],["rappelDate","Date du soin","date","o"]]},
 materiel:{t:"Nouveau matériel",f:[["nom","Nom","text"],["heures","Heures moteur actuelles","number"],["revision","Prochaine révision à (heures)","number"]]}};
 function openF(k){
@@ -95,7 +95,7 @@ else{
 c.f.forEach(([n,l,t,o])=>{let i;
 if(t.startsWith("sel:")){const opts=t==="sel:p"?S.parcelles.map(p=>[p.id,p.nom]):t.slice(4).split(",").map(x=>[x,x]);
 i=`<select name="${n}">${opts.map(([v,x])=>`<option value="${esc(v)}">${esc(x)}</option>`).join("")}</select>`}
-else i=`<input name="${n}" type="${t}"${t==="number"?' step="any" inputmode="decimal"':""}${o?"":" required"}${t==="date"&&!o?` value="${iso(new Date())}"`:""}>`;
+else i=`<input name="${n}" type="${t==="money"?"text":t}"${t==="money"?' inputmode="numeric" placeholder="ex. 50000"':""}${t==="number"?' step="any" inputmode="decimal"':""}${o?"":" required"}${t==="date"&&!o?` value="${iso(new Date())}"`:""}>`;
 h+=`<label>${l}${i}</label>`});
 h+=`<div class="acts"><button type="button" class="btn ghost" onclick="closeF()">Annuler</button><button class="btn">Enregistrer</button></div>`}
 const f=$("#sh");f.innerHTML=h;f.dataset.k=k;f.classList.add("open");$("#bd").classList.add("open");
@@ -104,10 +104,13 @@ function closeF(){$("#sh").classList.remove("open");$("#bd").classList.remove("o
 $("#bd").onclick=closeF;
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeF()});
 $("#sh").onsubmit=async e=>{e.preventDefault();if(saving)return;saving=true;const k=e.target.dataset.k,fd=new FormData(e.target),o={id:crypto.randomUUID()};
-F[k].f.forEach(([n,,t])=>{let v=fd.get(n)||"";if(t==="number")v=v===""?0:parseFloat(v);o[n]=v});
+F[k].f.forEach(([n,,t])=>{let v=fd.get(n)||"";if(t==="number")v=v===""?0:parseFloat(v);if(t==="money")v=parseInt(String(v).replace(/\D/g,""),10)||0;o[n]=v});
 const{id,...d}=o;const{error}=await sb.from("records").insert({id,kind:k,data:d});
-if(error)msg=fr(error.message);else S[k].push(o);saving=false;closeF();render()};
-async function rm(k,id){if(pend!==id){pend=id;render();return}
+if(error)msg=fr(error.message);else S[k].push({...o,_t:new Date().toISOString()});saving=false;closeF();render()};
+async function rm(k,id){
+if(k==="parcelles"&&plan==="free"){const p=S.parcelles.find(x=>x.id===id),h=p&&p._t?24-(Date.now()-new Date(p._t))/36e5:0;
+if(h>0){pend=null;msg=`Sur l’offre Gratuite, une parcelle ne peut être supprimée que 24 h après sa création. Réessaie dans ${Math.ceil(h)} h, ou passe à Pro.`;render();window.scrollTo(0,0);return}}
+if(pend!==id){pend=id;render();return}
 const ids=[id];if(k==="parcelles")S.interv.filter(x=>x.parcelle===id).forEach(x=>ids.push(x.id));
 const{error}=await sb.from("records").delete().in("id",ids);
 if(error)msg=fr(error.message);else{S[k]=S[k].filter(x=>x.id!==id);if(k==="parcelles")S.interv=S.interv.filter(x=>x.parcelle!==id)}
